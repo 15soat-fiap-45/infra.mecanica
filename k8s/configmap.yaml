@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: mecanica
+data:
+  NODE_ENV: "production"
+  HOST: "0.0.0.0"
+  PORT: "3000"
+
+  # Banco de dados. Usuário e senha ficam no Secret.
+  POSTGRES_HOST: "TROQUE_PELO_ENDPOINT_DO_POSTGRES" # O endpoint do RDS ou do cluster PostgreSQL. Ex.: mecanica-db.cluster-xxxxxxxxxxxx.us-east-1.rds.amazonaws.com
+  POSTGRES_PORT: "5432" # A porta padrão do PostgreSQL é 5432
+  POSTGRES_DB: "oficina"
+
+  # E-mail
+  SMTP_HOST: "TROQUE_PELO_SERVIDOR_SMTP" # O endpoint do AWS SES ou do servidor SMTP. Ex.: email-smtp.us-east-1.amazonaws.com
+  SMTP_PORT: "587"
+  SMTP_SECURE: "false" # "true" somente para TLS direto (porta 465)
+  SMTP_FROM: "noreply@mecanica.com" # O e-mail do remetente.
+
+  # Base dos links de aprovação de orçamento (https obrigatório fora de localhost)
+  FRONTEND_URL: "https://oficina.example.com"
+  APPROVAL_TOKEN_TTL_MINUTES: "10080" # 7 dias
+
+  # Ponto de reposição usado nos indicadores de BI
+  BI_REORDER_POINT: "0"

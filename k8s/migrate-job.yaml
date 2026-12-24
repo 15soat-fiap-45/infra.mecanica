@@ -1,0 +1,36 @@
+# Rode antes de cada deploy. Um Job concluído não pode ser alterado:
+#   kubectl -n mecanica delete job api-migrate --ignore-not-found
+#   kubectl apply -f migrate-job.yaml
+#   kubectl -n mecanica wait --for=condition=complete job/api-migrate --timeout=5m
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: api-migrate
+  namespace: mecanica
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: "<AWS_ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/api-oficina:<TAG>" # Mesma imagem do Deployment
+          command: ["node", "dist/infra/database/migrate.js"]
+          envFrom:
+            - configMapRef:
+                name: api-config
+            - secretRef:
+                name: api-secrets
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true

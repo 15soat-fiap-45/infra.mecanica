@@ -89,6 +89,25 @@ Executa `node dist/infra/database/migrate.js` com a mesma imagem da API. Aplica 
 - Redução: após uma janela de estabilização de 5 minutos, 1 pod a cada 15s.
 - Exige o `metrics-server` no cluster.
 
+## Capacidade
+
+Referência inicial de dimensionamento, obtida com o [teste de carga da API](https://github.com/15soat-fiap-45/api.mecanica/tree/main/loadtest). Foi medida em **uma máquina local com Docker Compose** (um processo da API, sem limites de CPU), não no Kubernetes nem na AWS. Repita o teste no cluster antes de tratar estes números como capacidade real.
+
+Cada usuário envia uma requisição a cada 10s. Valores médios; 1000m equivalem a uma thread da máquina de teste.
+
+| Usuários | Requisições/s | CPU da API | RAM da API | CPU do PostgreSQL | Resultado |
+| --- | --- | --- | --- | --- | --- |
+| 1.000 | 100 | 110m | 112 MiB | 460m | Aprovado |
+| 10.000 | 1.000 | 580m | 191 MiB | 2630m | Aprovado |
+| 100.000 | 10.000 | 790m | 759 MiB | 7520m | Reprovado: 8,9% de erros, p95 de 10s |
+
+O que isso indica para os manifestos:
+
+- **CPU:** a meta do HPA é de 125m por pod (50% de 250m). Os 580m de 10.000 usuários passam do limit de um pod (500m) e, divididos por 4, ainda ficam acima da meta: o HPA deve chegar ao máximo de 4 réplicas, sem folga para crescer.
+- **Memória:** a meta é de 128Mi por pod. Com até 1.000 usuários em um único processo, o uso ficou abaixo dela; com 10.000, acima. O uso por pod com a carga dividida não foi medido.
+- **Banco:** o PostgreSQL é o maior consumidor de CPU, e mais réplicas da API não resolvem isso. Dimensione o RDS primeiro.
+- **Conexões:** cada pod abre até 10 conexões (padrão do `pg`), ou seja, até 40 com 4 réplicas e 50 durante um rollout. O `max_connections` do banco precisa comportar isso.
+
 ## Deploy em um cluster
 
 Pré-requisitos: imagem publicada em um registro, PostgreSQL e servidor SMTP acessíveis, `k8s/secret.yaml` preenchido e marcadores do ConfigMap substituídos.
@@ -140,5 +159,5 @@ Diferenças em relação à produção: o PostgreSQL (volume de 1Gi) e o MailHog
 
 ## Problemas conhecidos
 
-1. **A meta de memória pode estar baixa demais.** 50% de 256Mi são 128Mi por pod. Se a API ociosa passar disso, o HPA fica em 4 réplicas. Meça com `kubectl -n mecanica top pods`.
+1. **A meta de memória pode estar baixa demais.** 50% de 256Mi são 128Mi por pod. No teste local, a API passou disso somente com carga alta (veja [Capacidade](#capacidade)). Se o uso não cair depois do pico, o HPA fica em 4 réplicas. Confirme no cluster com `kubectl -n mecanica top pods`.
 2. **Não há acesso externo.** Ainda falta um Ingress ou um Service `LoadBalancer` com TLS.

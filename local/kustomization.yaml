@@ -1,0 +1,53 @@
+# Reaproveita os manifestos de ../k8s com os ajustes para rodar no kind.
+# O HPA fica de fora (exige metrics-server). Use ./local/up.sh.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../k8s/namespace.yaml
+  - ../k8s/configmap.yaml
+  - ../k8s/deployment.yaml
+  - ../k8s/service.yaml
+  - ../k8s/migrate-job.yaml
+  - dependencies.yaml
+
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: api-config
+        namespace: mecanica
+      data:
+        POSTGRES_HOST: postgres
+        SMTP_HOST: mailhog
+        SMTP_PORT: "1025"
+        SMTP_FROM: oficina@localhost
+        FRONTEND_URL: http://localhost:8080
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api
+        namespace: mecanica
+      spec:
+        template:
+          spec:
+            containers:
+              - name: api
+                image: api-oficina:local
+                # A imagem é carregada no kind, não há registro para consultar.
+                imagePullPolicy: IfNotPresent
+  - patch: |-
+      apiVersion: batch/v1
+      kind: Job
+      metadata:
+        name: api-migrate
+        namespace: mecanica
+      spec:
+        template:
+          spec:
+            containers:
+              - name: migrate
+                image: api-oficina:local
+                imagePullPolicy: IfNotPresent
